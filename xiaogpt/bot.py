@@ -38,7 +38,13 @@ class Chatbot:
     def _messages(self, query: str) -> list[republic.Message]:
         messages = list(self.history)
         if self.config.prompt:
-            messages.insert(0, republic.system(self.config.prompt))
+            from datetime import datetime
+
+            now = datetime.now()
+            week = "一二三四五六日"[now.weekday()]
+            ctx = (f"当前时间:{now.year}年{now.month}月{now.day}日 "
+                   f"星期{week} {now.hour}:{now.minute:02d}。")
+            messages.insert(0, republic.system(ctx + self.config.prompt))
         messages.append(republic.user(query))
         return messages
 

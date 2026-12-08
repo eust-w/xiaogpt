@@ -13,11 +13,13 @@ import getpass
 import os
 import subprocess
 import sys
+import time
 from hashlib import md5
 
-from miservice.miaccount import ACCOUNT_BASE, MiAccount, UA_LOGIN, get_random, parse_resp
+from miservice.miaccount import ACCOUNT_BASE, UA_LOGIN, get_random, parse_resp
+from xiaogpt.xiaogpt import MiAccount  # 带手机确认页重定向补丁(Yonsm/MiService#64)
 
-CAPTCHA_PATH = "/tmp/xiaomi_captcha.jpg"
+CAPTCHA_PATH = f"/tmp/xiaomi_captcha_{int(time.time())}.jpg"
 
 
 class CaptchaMiAccount(MiAccount):
@@ -77,6 +79,7 @@ class CaptchaMiAccount(MiAccount):
                 for attempt in range(3):
                     if resp.get("code") != 87001 or not resp.get("captchaUrl"):
                         break
+                    CAPTCHA_PATH = f"/tmp/xiaomi_captcha_{int(time.time())}.jpg"
                     curl = resp["captchaUrl"]
                     if curl.startswith("/"):
                         curl = ACCOUNT_BASE + curl
@@ -107,6 +110,8 @@ class CaptchaMiAccount(MiAccount):
                 await self.token_store.save_token(self.token)
             return True
         except Exception as e:
+            import traceback
+            traceback.print_exc()
             self.token = None
             self._login_error = str(e)
             if self.token_store:

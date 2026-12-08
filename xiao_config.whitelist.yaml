@@ -15,10 +15,10 @@ routing_mode: whitelist
 mute_xiaoai: true
 
 # ===== 你的 AI(OpenAI 兼容接口)=====
-model: "openai:你的模型名"
-api_base: "https://你的服务地址/v1"
+model: "openai:deepseek-flash"
+api_base: "https://104-168-255-153.sslip.io/v1"
 api_format: chat
-api_key: ""   # 建议用环境变量,不要写进文件
+api_key: ""   # 从环境变量 OPENAI_API_KEY 读取(source secrets.env,该文件不入 git)
 prompt: "你是一个住在小爱音箱里的中文语音助手,回答口语化、简洁,300字以内,不要带链接和markdown"
 stream: true
 

@@ -15,13 +15,48 @@ import subprocess
 import sys
 from hashlib import md5
 
-from miservice.miaccount import ACCOUNT_BASE, MiAccount, get_random
+from miservice.miaccount import ACCOUNT_BASE, MiAccount, UA_LOGIN, get_random, parse_resp
 
 CAPTCHA_PATH = "/tmp/xiaomi_captcha.jpg"
 
 
 class CaptchaMiAccount(MiAccount):
-    """MiAccount + 图形验证码(captchaUrl/captCode)重试。"""
+    """MiAccount + 图形验证码(captchaUrl/captCode)重试 + 重定向诊断。"""
+
+    async def _serviceLogin(self, uri, data=None):
+        headers = {"User-Agent": UA_LOGIN}
+        cookies = {"sdkVersion": "3.9", "deviceId": self.token["deviceId"]}
+        if "passToken" in self.token:
+            cookies["userId"] = self.token["userId"]
+            cookies["passToken"] = self.token["passToken"]
+        url = f"{ACCOUNT_BASE}/pass/{uri}"
+        async with self.request(
+            url, "GET" if data is None else "POST",
+            data=data, cookies=cookies, headers=headers, allow_redirects=False,
+        ) as r:
+            raw = await r.read()
+            status = r.status
+            loc = r.headers.get("Location", "")
+        if status in (301, 302, 303, 307, 308) and loc:
+            print(f"AUTH_REDIRECT {status} -> {loc[:160]}", flush=True)
+            async with self.request(loc, "GET", headers=headers, cookies=cookies) as r2:
+                raw2 = await r2.read()
+                final = str(r2.url)
+            print(f"REDIRECT_FINAL {final[:160]} head={raw2[:80]!r}", flush=True)
+            try:
+                return parse_resp(raw2)
+            except Exception:
+                pass
+            from urllib.parse import parse_qs, urlparse
+            q = {k: v[0] for k, v in parse_qs(urlparse(loc).query).items()}
+            if "ssecurity" in q or "passToken" in q:
+                return q
+            raise Exception(f"Non-JSON auth redirect: {status} {loc[:120]}")
+        try:
+            return parse_resp(raw)
+        except Exception:
+            print(f"RAW_AUTH status={status} head={raw[:200]!r}", flush=True)
+            raise
 
     async def login(self, sid: str) -> bool:
         if not self.token:

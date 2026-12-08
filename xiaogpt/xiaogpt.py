@@ -31,6 +31,7 @@ from xiaogpt.config import (
 from xiaogpt.tts import TTS, MiTTS, TetosFileTTS
 from xiaogpt.tts.live import TetosLiveTTS
 from xiaogpt.utils import detect_language, parse_cookie_string
+from xiaogpt.whitelist import matches_native_whitelist
 
 EOF = object()
 PASS_TOKEN_KEYS = ("deviceId", "userId", "passToken")
@@ -250,6 +251,12 @@ class MiGPT:
         if not record:
             return False
         query = record.get("query", "")
+        if self.config.routing_mode == "whitelist":
+            # Default answerer is the user's LLM; only whitelisted queries
+            # (device control, playback, alarms, stop commands, ...) stay native.
+            if not query.strip() or query.strip() == WAKEUP_KEYWORD:
+                return False
+            return not matches_native_whitelist(query, self.config.native_whitelist)
         return (
             self.in_conversation
             and not query.startswith(WAKEUP_KEYWORD)
@@ -415,9 +422,15 @@ class MiGPT:
         await self.init_all_data()
         task = asyncio.create_task(self.poll_latest_ask())
         assert task is not None  # to keep the reference to task, do not remove this
-        print(
-            f"Running xiaogpt now, 用 [green]{'/'.join(self.config.keyword)}[/] 开头来提问"
-        )
+        if self.config.routing_mode == "whitelist":
+            print(
+                "Running xiaogpt now, [green]白名单模式[/]："
+                f"除白名单({len(list(self.config.native_whitelist))} 条规则)外全部交给 AI"
+            )
+        else:
+            print(
+                f"Running xiaogpt now, 用 [green]{'/'.join(self.config.keyword)}[/] 开头来提问"
+            )
         print(f"或用 [green]{self.config.start_conversation}[/] 开始持续对话")
         while True:
             self.polling_event.set()
@@ -447,8 +460,9 @@ class MiGPT:
                 self.log.debug("No new xiao ai record")
                 continue
 
-            # drop key words
-            query = re.sub(rf"^({'|'.join(self.config.keyword)})", "", query)
+            # drop key words (keyword mode only; whitelist mode keeps the full query)
+            if self.config.routing_mode != "whitelist":
+                query = re.sub(rf"^({'|'.join(self.config.keyword)})", "", query)
 
             print("-" * 20)
             print("问题：" + query + "？")

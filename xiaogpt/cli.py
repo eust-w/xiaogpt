@@ -58,6 +58,14 @@ def main():
         help="use command to tts",
     )
     parser.add_argument(
+        "--routing_mode",
+        dest="routing_mode",
+        choices=["keyword", "whitelist"],
+        default=None,
+        help="keyword: only keyword-prefixed queries go to the LLM (default); "
+        "whitelist: everything goes to the LLM except native_whitelist matches",
+    )
+    parser.add_argument(
         "--mute_xiaoai",
         dest="mute_xiaoai",
         action="store_true",

@@ -71,6 +71,10 @@ class Config:
     proxy: str | None = None
     mi_did: str = os.getenv("MI_DID", "")
     keyword: Iterable[str] = KEY_WORD
+    # Routing: "keyword" = only keyword-prefixed queries go to the LLM (upstream default);
+    # "whitelist" = everything goes to the LLM except native_whitelist matches.
+    routing_mode: Literal["keyword", "whitelist"] = "keyword"
+    native_whitelist: Iterable[str] = ()
     change_prompt_keyword: Iterable[str] = CHANGE_PROMPT_KEY_WORD
     prompt: str = PROMPT
     mute_xiaoai: bool = False
@@ -87,6 +91,10 @@ class Config:
     gpt_options: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        if self.routing_mode == "whitelist":
+            # Native answers to non-whitelist queries must be silenced,
+            # otherwise the speaker would answer twice.
+            self.mute_xiaoai = True
         if self.proxy:
             validate_proxy(self.proxy)
         if "model" in self.gpt_options:
@@ -149,7 +157,7 @@ class Config:
             for key, value in config.items():
                 if value is None:
                     continue
-                if key == "keyword":
+                if key in ("keyword", "native_whitelist"):
                     if not isinstance(value, list):
                         value = [value]
                     value = [kw for kw in value if kw]
